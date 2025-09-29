@@ -1,9 +1,14 @@
 # Entry point CLI menu for BuilderPulse
 
+
 from classes.User import Admin, ProjectManager, SiteEngineer, Client
 from classes.Projects import Project
 from classes.task import Task
 from classes.document import Document
+from classes.analytics import Analytics
+from classes.expense import Expense
+from classes.invoice import Invoice
+from classes.Inventory import Vendor, Material
 from datetime import date
 
 
@@ -25,7 +30,13 @@ def init_dummy_data():
     project.add_task(task, pm)
     doc = Document(301, "Blueprint v1", "Blueprint", date(2025, 10, 1), "blueprint_v1.pdf", pm)
     project.add_document(doc, pm)
-    return admin, pm, eng, client, project, task, doc
+    # Dummy vendor/material
+    vendor = Vendor(1, "SteelCo", "steelco@email.com")
+    material = Material(1, "Steel Rods", 1000, "kg", vendor)
+    # Dummy invoice/expense
+    invoice = Invoice(1, project, client, 100000, date(2025, 11, 1))
+    expense = Expense(1, project, 50000, "Initial groundwork", date(2025, 10, 5))
+    return admin, pm, eng, client, project, task, doc, vendor, material, invoice, expense
 
 def admin_menu(admin, project, pm, eng, client):
     while True:
@@ -34,7 +45,10 @@ def admin_menu(admin, project, pm, eng, client):
         print("2. Assign User to Project")
         print("3. Generate Financial Report")
         print("4. Manage Clients")
-        print("5. Logout")
+        print("5. Analytics Report")
+        print("6. Add Expense")
+        print("7. Create Invoice")
+        print("8. Logout")
         choice = input("Select option: ")
         if choice == '1':
             name = input("Project name: ")
@@ -56,6 +70,18 @@ def admin_menu(admin, project, pm, eng, client):
         elif choice == '4':
             admin.manage_clients(client)
         elif choice == '5':
+            print("--- Analytics ---")
+            Analytics.generate_progress_report(project)
+            Analytics.predict_budget_overrun(project)
+            Analytics.predict_timeline_delay(project)
+        elif choice == '6':
+            amount = float(input("Expense amount: "))
+            desc = input("Description: ")
+            Expense(99, project, amount, desc, date.today())
+        elif choice == '7':
+            amt = float(input("Invoice amount: "))
+            Invoice(99, project, client, amt, date.today())
+        elif choice == '8':
             break
         else:
             print("Invalid option.")
@@ -66,7 +92,8 @@ def pm_menu(pm, project, eng):
         print("1. Assign Task to Engineer")
         print("2. Upload Document")
         print("3. Monitor Budget")
-        print("4. Logout")
+        print("4. View Inventory")
+        print("5. Logout")
         choice = input("Select option: ")
         if choice == '1':
             t = Task(202, "Build Walls", eng, pm, "Walls phase", start_date=date(2025, 11, 16), end_date=date(2025, 12, 31))
@@ -77,6 +104,11 @@ def pm_menu(pm, project, eng):
         elif choice == '3':
             print(pm.monitor_budget(project))
         elif choice == '4':
+            print("--- Inventory ---")
+            vendor = Vendor(2, "CementCo", "cement@email.com")
+            material = Material(2, "Cement Bags", 500, "bags", vendor)
+            print(f"Vendor: {vendor.name}, Material: {material.name}, Qty: {material.quantity_available} {material.unit}")
+        elif choice == '5':
             break
         else:
             print("Invalid option.")
@@ -123,7 +155,7 @@ def client_menu(client, project):
             print("Invalid option.")
 
 def main_menu():
-    admin, pm, eng, client, project, task, doc = init_dummy_data()
+    admin, pm, eng, client, project, task, doc, vendor, material, invoice, expense = init_dummy_data()
     while True:
         print("\n--- BuilderPulse CLI ---")
         print("1. Admin")

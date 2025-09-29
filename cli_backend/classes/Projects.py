@@ -8,6 +8,53 @@ if TYPE_CHECKING:
 
 
 class Project:
+    # --- Report Stack ---
+    @property
+    def reports(self):
+        return self._reports
+
+    def add_report(self, report_content: str, visibility = "admin"):
+        """
+        Add a report to the stack.
+        visibility: string or list of roles (e.g. 'admin', ['admin', 'manager'])
+        """
+        # Normalize visibility to list
+        if isinstance(visibility, str):
+            if visibility == "admin_manager":
+                vis = ["admin", "manager"]
+            else:
+                vis = [visibility]
+        elif isinstance(visibility, list):
+            vis = [str(v).lower() for v in visibility]
+        else:
+            vis = ["admin"]
+        self._reports.append({
+            "content": report_content,
+            "visibility": vis,
+            "timestamp": date.today().isoformat(),
+        })
+        print(f"[Project] Added report (visibility: {vis})")
+
+    def get_reports(self, role: str = "admin"):
+        """
+        Get all reports visible to the given role.
+        role: 'admin', 'manager', 'engineer', 'client', 'vendor', 'material_manager', 'finance', 'guest', etc.
+        Each report's 'visibility' is a list of allowed roles (normalized).
+        """
+        role = str(role).lower()
+        valid_roles = {
+            "admin", "manager", "engineer", "client", "vendor", "material_manager", "finance", "guest"
+        }
+        if role not in valid_roles:
+            return []
+        visible_reports = []
+        for r in self._reports:
+            vis = r.get("visibility", ["admin"])
+            if isinstance(vis, str):
+                vis = [vis]
+            if role in vis:
+                visible_reports.append(r)
+        return visible_reports
     # --- Getters and Setters ---
     @property
     def id(self):
@@ -87,7 +134,10 @@ class Project:
 
     @get_documents.setter
     def set_documents(self, value):
-        self.documents.append(value)
+        if isinstance(value, list):
+            self.documents = value
+        else:
+            self.documents = [value]
 
     @property
     def get_assigned_users(self):
@@ -95,7 +145,10 @@ class Project:
 
     @get_assigned_users.setter
     def set_assigned_users(self, value):
-        self.assigned_users = value
+        if isinstance(value, list):
+            self.assigned_users = value
+        else:
+            self.assigned_users = [value]
 
     def __init__(
         self,
@@ -121,16 +174,22 @@ class Project:
         self.manager = manager
         self.current_expense = current_expense
         self.status = status  # NotStarted, InProgress, Completed
-        self.tasks: List['Task'] = []
-        self.documents: List['Document'] = []
-        self.assigned_users: List['User'] = []
+        self.tasks = []
+        self.documents = []
+        self.assigned_users = []
+        self._reports = []  # Stack of reports (dict: content, visibility, timestamp)
 
     # ------------------------
     # Task Methods
     # ------------------------
     def add_task(self, task: 'Task', assigned_by: 'User') -> None:
-        if assigned_by != self.manager and "assign_tasks" not in assigned_by.get_role_permissions():
-            raise PermissionError(f"{assigned_by.name} cannot assign tasks to this project")
+        # Type check
+        if not hasattr(task, 'title') or not hasattr(task, 'status'):
+            raise TypeError("Invalid Task object")
+        if not hasattr(assigned_by, 'get_role_permissions') or not hasattr(assigned_by, 'name'):
+            raise TypeError("Invalid User object for assigned_by")
+        if assigned_by != self.manager and "assign_tasks" not in (assigned_by.get_role_permissions() or []):
+            raise PermissionError(f"{getattr(assigned_by, 'name', 'Unknown')} cannot assign tasks to this project")
         self.tasks.append(task)
         print(f"Task '{task.title}' added to project '{self.name}' by {assigned_by.name}")
 
@@ -157,8 +216,12 @@ class Project:
     # Document Methods
     # ------------------------
     def add_document(self, doc: 'Document', uploaded_by: 'User') -> None:
-        if uploaded_by != self.manager and "upload_document" not in uploaded_by.get_role_permissions():
-            raise PermissionError(f"{uploaded_by.name} cannot upload documents for this project")
+        if not hasattr(doc, 'name'):
+            raise TypeError("Invalid Document object")
+        if not hasattr(uploaded_by, 'get_role_permissions') or not hasattr(uploaded_by, 'name'):
+            raise TypeError("Invalid User object for uploaded_by")
+        if uploaded_by != self.manager and "upload_document" not in (uploaded_by.get_role_permissions() or []):
+            raise PermissionError(f"{getattr(uploaded_by, 'name', 'Unknown')} cannot upload documents for this project")
         self.documents.append(doc)
         print(f"Document '{doc.name}' added to project '{self.name}' by {uploaded_by.name}")
 
@@ -166,8 +229,12 @@ class Project:
     # User Assignment
     # ------------------------
     def assign_user(self, user: 'User', assigned_by: 'User') -> None:
-        if assigned_by != self.manager and "manage_projects" not in assigned_by.get_role_permissions():
-            raise PermissionError(f"{assigned_by.name} cannot assign users to this project")
+        if not hasattr(user, 'name'):
+            raise TypeError("Invalid User object for user")
+        if not hasattr(assigned_by, 'get_role_permissions') or not hasattr(assigned_by, 'name'):
+            raise TypeError("Invalid User object for assigned_by")
+        if assigned_by != self.manager and "manage_projects" not in (assigned_by.get_role_permissions() or []):
+            raise PermissionError(f"{getattr(assigned_by, 'name', 'Unknown')} cannot assign users to this project")
         if user not in self.assigned_users:
             self.assigned_users.append(user)
             print(f"User '{user.name}' assigned to project '{self.name}' by {assigned_by.name}")

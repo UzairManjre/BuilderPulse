@@ -111,16 +111,57 @@ class Admin(User):
         return project
 
     def assign_user_to_project(self, user, project):
-        project.assign_user(user)
+        project.assign_user(user, self)
         print(f"[Admin] Assigned {user.name} to project {project.name}")
 
     def generate_financial_report(self, project):
-        report = {"project": project.name, "status": "Report Generated", "budget": project.budget, "spent": project.current_expense}
+        report = {
+            "project": project.name,
+            "manager": project.manager.name,
+            "status": project.status,
+            "budget_total": project.budget,
+            "budget_used": project.current_expense,
+            "budget_remaining": project.budget - project.current_expense,
+            "progress_percent": project.calculate_progress(),
+            "tasks_total": len(project.tasks),
+            "tasks_completed": sum(1 for t in project.tasks if getattr(t, 'status', None) == "Completed"),
+            "tasks_pending": sum(1 for t in project.tasks if getattr(t, 'status', None) != "Completed"),
+            "documents": [d.name for d in getattr(project, 'documents', [])],
+            "assigned_users": [u.name for u in getattr(project, 'assigned_users', [])],
+            "report_generated_on": date.today().isoformat(),
+        }
         print(f"[Admin] Generated financial report for {project.name}")
+        for k, v in report.items():
+            print(f"  {k}: {v}")
         return report
 
-    def manage_clients(self, client):
-        print(f"[Admin] Managing client {client.name}")
+    def manage_clients(self, action: str, client: 'Client' = None, data: dict = None):
+            """
+            Manage clients: add, update, remove, or view
+            action: 'add', 'update', 'remove', 'view'
+            """
+            if action == "add" and client:
+                self.clients.append(client)
+                print(f"[Admin] Added client {client.name}")
+
+            elif action == "update" and client and data:
+                client.update_profile(data)
+                print(f"[Admin] Updated client {client.name}")
+
+            elif action == "remove" and client:
+                if client in self.clients:
+                    self.clients.remove(client)
+                    print(f"[Admin] Removed client {client.name}")
+                else:
+                    print(f"[Admin] Client {client.name} not found")
+
+            elif action == "view":
+                print("--- Clients ---")
+                for c in self.clients:
+                    projects = [p.name for p in getattr(c, 'projects', [])]
+                    print(f"{c.name} | Email: {c.email} | Projects: {projects}")
+            else:
+                print("Invalid action or missing parameters")
 
 
 class ProjectManager(User):
